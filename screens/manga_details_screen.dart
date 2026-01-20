@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:manga_project/models/manga.dart';
 import 'package:manga_project/data/app_data.dart';
+import 'package:manga_project/supabase_client.dart';
 import 'buy_now_page.dart';
 
 class MangaDetailsScreen extends StatefulWidget {
@@ -13,31 +14,47 @@ class MangaDetailsScreen extends StatefulWidget {
 
 class _MangaDetailsScreenState extends State<MangaDetailsScreen> {
   bool isWishlisted = false;
+  bool loading = true;
 
   @override
   void initState() {
     super.initState();
-    isWishlisted = AppData.isInWishlist(widget.manga);
+    checkWishlistStatus();
   }
 
-  void toggleWishlist() {
+  Future<void> checkWishlistStatus() async {
+    final inWishlist = await AppData.isInWishlist(widget.manga);
     setState(() {
-      if (isWishlisted) {
-        AppData.removeFromWishlist(widget.manga);
-        isWishlisted = false;
-      } else {
-        AppData.addToWishlist(widget.manga);
-        isWishlisted = true;
-      }
+      isWishlisted = inWishlist;
+      loading = false;
     });
   }
 
-  void addToCart() {
-    if (!AppData.isInCart(widget.manga)) {
-      AppData.addToCart(widget.manga);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Added to cart")));
+  Future<void> toggleWishlist() async {
+    if (isWishlisted) {
+      await AppData.removeFromWishlist(widget.manga);
+      setState(() => isWishlisted = false);
+    } else {
+      await AppData.addToWishlist(widget.manga);
+      setState(() => isWishlisted = true);
+    }
+  }
+
+  Future<void> addToCart() async {
+    final inCart = await AppData.isInCart(widget.manga);
+    if (!inCart) {
+      await AppData.addToCart(widget.manga);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Added to cart")));
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Already in cart")));
+      }
     }
   }
 
@@ -89,7 +106,7 @@ class _MangaDetailsScreenState extends State<MangaDetailsScreen> {
 
             // Price
             Text(
-              "\$${widget.manga.price}",
+              "\Tk ${widget.manga.price}",
               style: const TextStyle(
                 fontSize: 20,
                 color: Colors.deepPurpleAccent,
@@ -115,8 +132,8 @@ class _MangaDetailsScreenState extends State<MangaDetailsScreen> {
                     icon: const Icon(Icons.shopping_cart),
                     label: const Text("Add to Cart"),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepPurple, // Dark purple
-                      foregroundColor: Colors.white, // Text and icon color
+                      backgroundColor: Colors.deepPurple,
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       side: const BorderSide(
                         color: Color.fromARGB(255, 206, 175, 255),
@@ -131,23 +148,10 @@ class _MangaDetailsScreenState extends State<MangaDetailsScreen> {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
-                      // Navigate to BuyNowPage with this manga as a single-item cart
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => BuyNowPage(
-                            cart: [
-                              Manga(
-                                title: widget.manga.title,
-                                author: widget.manga.author,
-                                imagePath: widget.manga.imagePath,
-                                price: widget.manga.price,
-                                rating: widget.manga.rating,
-                                description: widget.manga.description,
-                                category: widget.manga.category,
-                              ),
-                            ],
-                          ),
+                          builder: (_) => BuyNowPage(cart: [widget.manga]),
                         ),
                       );
                     },
@@ -165,39 +169,45 @@ class _MangaDetailsScreenState extends State<MangaDetailsScreen> {
                 ),
                 const SizedBox(width: 8),
 
-                // Wishlist button with heart icon
+                // Wishlist button
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: toggleWishlist,
-                    icon: Icon(
-                      isWishlisted ? Icons.favorite : Icons.favorite_border,
-                      color: isWishlisted
-                          ? Colors.white
-                          : Colors.deepPurpleAccent,
-                    ),
-                    label: Text(
-                      "Wishlist",
-                      style: TextStyle(
-                        color: isWishlisted
-                            ? Colors.white
-                            : Colors.deepPurpleAccent,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: isWishlisted
-                          ? Colors.deepPurple
-                          : Colors.transparent,
-                      side: BorderSide(color: Colors.deepPurpleAccent),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
+                  child: loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : OutlinedButton.icon(
+                          onPressed: toggleWishlist,
+                          icon: Icon(
+                            isWishlisted
+                                ? Icons.favorite
+                                : Icons.favorite_border,
+                            color: isWishlisted
+                                ? Colors.white
+                                : Colors.deepPurpleAccent,
+                          ),
+                          label: Text(
+                            "Wishlist",
+                            style: TextStyle(
+                              color: isWishlisted
+                                  ? Colors.white
+                                  : Colors.deepPurpleAccent,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: isWishlisted
+                                ? Colors.deepPurple
+                                : Colors.transparent,
+                            side: const BorderSide(
+                              color: Colors.deepPurpleAccent,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                          ),
+                        ),
                 ),
               ],
             ),
 
             const SizedBox(height: 32),
             // Reviews Section
-            const MangaReviewsSection(),
+            MangaReviewsSection(mangaId: widget.manga.id),
           ],
         ),
       ),
@@ -210,7 +220,8 @@ class _MangaDetailsScreenState extends State<MangaDetailsScreen> {
 ////////////////////////////////////////////////////////////
 
 class MangaReviewsSection extends StatefulWidget {
-  const MangaReviewsSection({super.key});
+  final String mangaId;
+  const MangaReviewsSection({super.key, required this.mangaId});
 
   @override
   State<MangaReviewsSection> createState() => _MangaReviewsSectionState();
@@ -218,19 +229,74 @@ class MangaReviewsSection extends StatefulWidget {
 
 class _MangaReviewsSectionState extends State<MangaReviewsSection> {
   final TextEditingController _controller = TextEditingController();
-  final List<String> _comments = [];
+  List<Map<String, dynamic>> _reviews = [];
+  bool loading = true;
 
-  void _addComment() {
-    if (_controller.text.trim().isEmpty) return;
-
-    setState(() {
-      _comments.add(_controller.text.trim());
-      _controller.clear();
-    });
+  @override
+  void initState() {
+    super.initState();
+    loadReviews();
   }
 
-  void _editComment(int index) {
-    _controller.text = _comments[index];
+  Future<void> loadReviews() async {
+    try {
+      final response = await supabase
+          .from('reviews')
+          .select('*')
+          .eq('manga_id', widget.mangaId)
+          .order('created_at', ascending: true);
+
+      print('Reviews loaded: $response'); // Debug print
+
+      setState(() {
+        _reviews = (response as List).map((item) {
+          return {
+            'id': item['id'],
+            'comment': item['comment'],
+            'user_id': item['user_id'],
+            'user_name':
+                item['user_name'] ??
+                'Anonymous', // Use user_name from reviews table
+            'created_at': item['created_at'],
+          };
+        }).toList();
+        loading = false;
+      });
+    } catch (e) {
+      print('Error loading reviews: $e'); // Debug print
+      setState(() => loading = false);
+    }
+  }
+
+  Future<void> _addComment() async {
+    if (_controller.text.trim().isEmpty) return;
+
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return;
+
+    try {
+      final userProfile = await supabase
+          .from('profiles')
+          .select('name')
+          .eq('id', userId)
+          .single();
+
+      await supabase.from('reviews').insert({
+        'manga_id': widget.mangaId,
+        'user_id': userId,
+        'user_name': userProfile['name'] ?? 'Anonymous',
+        'comment': _controller.text.trim(),
+      });
+
+      _controller.clear();
+      await loadReviews();
+    } catch (e) {
+      print('Error adding review: $e'); // Debug print
+    }
+  }
+
+  Future<void> _editComment(Map<String, dynamic> review) async {
+    _controller.text = review['comment'];
 
     showDialog(
       context: context,
@@ -246,12 +312,22 @@ class _MangaReviewsSectionState extends State<MangaReviewsSection> {
             child: const Text("Cancel"),
           ),
           ElevatedButton(
-            onPressed: () {
-              setState(() {
-                _comments[index] = _controller.text.trim();
+            onPressed: () async {
+              try {
+                await supabase
+                    .from('reviews')
+                    .update({
+                      'comment': _controller.text.trim(),
+                      'updated_at': DateTime.now().toIso8601String(),
+                    })
+                    .eq('id', review['id']);
+
                 _controller.clear();
-              });
-              Navigator.pop(context);
+                Navigator.pop(context);
+                await loadReviews();
+              } catch (e) {
+                Navigator.pop(context);
+              }
             },
             child: const Text("Save"),
           ),
@@ -260,14 +336,19 @@ class _MangaReviewsSectionState extends State<MangaReviewsSection> {
     );
   }
 
-  void _deleteComment(int index) {
-    setState(() {
-      _comments.removeAt(index);
-    });
+  Future<void> _deleteComment(String reviewId) async {
+    try {
+      await supabase.from('reviews').delete().eq('id', reviewId);
+      await loadReviews();
+    } catch (e) {
+      print('Error deleting review: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final currentUserId = supabase.auth.currentUser?.id;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -277,8 +358,10 @@ class _MangaReviewsSectionState extends State<MangaReviewsSection> {
         ),
         const SizedBox(height: 8),
 
-        // Comments list first
-        _comments.isEmpty
+        // Comments list
+        loading
+            ? const Center(child: CircularProgressIndicator())
+            : _reviews.isEmpty
             ? const Text(
                 "No reviews yet. Be the first!",
                 style: TextStyle(color: Colors.grey),
@@ -286,28 +369,41 @@ class _MangaReviewsSectionState extends State<MangaReviewsSection> {
             : ListView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: _comments.length,
+                itemCount: _reviews.length,
                 itemBuilder: (context, index) {
+                  final review = _reviews[index];
+                  final isOwner = review['user_id'] == currentUserId;
+
                   return Card(
                     color: Colors.grey[850],
+                    margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
-                      title: Text(_comments[index]),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit, color: Colors.amber),
-                            onPressed: () => _editComment(index),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete,
-                              color: Colors.redAccent,
-                            ),
-                            onPressed: () => _deleteComment(index),
-                          ),
-                        ],
+                      title: Text(review['comment']),
+                      subtitle: Text(
+                        'By ${review['user_name']}',
+                        style: const TextStyle(color: Colors.grey),
                       ),
+                      trailing: isOwner
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.edit,
+                                    color: Colors.deepPurpleAccent,
+                                  ),
+                                  onPressed: () => _editComment(review),
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    color: Colors.redAccent,
+                                  ),
+                                  onPressed: () => _deleteComment(review['id']),
+                                ),
+                              ],
+                            )
+                          : null,
                     ),
                   );
                 },
@@ -315,19 +411,25 @@ class _MangaReviewsSectionState extends State<MangaReviewsSection> {
 
         const SizedBox(height: 16),
 
-        // Input field after the list
+        // Input field
         TextField(
           controller: _controller,
           decoration: InputDecoration(
             hintText: "Write your review...",
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             suffixIcon: IconButton(
-              icon: const Icon(Icons.send),
+              icon: const Icon(Icons.send, color: Colors.deepPurpleAccent),
               onPressed: _addComment,
             ),
           ),
         ),
       ],
     );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 }

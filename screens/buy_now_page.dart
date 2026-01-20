@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:manga_project/data/app_data.dart';
+import 'package:manga_project/models/manga.dart';
+import 'package:manga_project/supabase_client.dart';
 
 class BuyNowPage extends StatefulWidget {
-  final List cart;
+  final List<Manga> cart;
   const BuyNowPage({super.key, required this.cart});
 
   @override
@@ -15,6 +18,7 @@ class _BuyNowPageState extends State<BuyNowPage> {
   String cardNumber = "";
   String expiry = "";
   String cvv = "";
+  bool processing = false;
 
   double get totalPrice {
     double total = 0;
@@ -22,6 +26,68 @@ class _BuyNowPageState extends State<BuyNowPage> {
       total += manga.price * manga.quantity;
     }
     return total;
+  }
+
+  Future<void> _completeOrder() async {
+    if (_formKey.currentState!.validate()) {
+      _formKey.currentState!.save();
+
+      setState(() => processing = true);
+
+      try {
+        final userId = supabase.auth.currentUser!.id;
+
+        // Insert order
+        final orderResponse = await supabase
+            .from('orders')
+            .insert({
+              'user_id': userId,
+              'total_price': totalPrice,
+              'name': name,
+              'address': address,
+            })
+            .select()
+            .single();
+
+        final orderId = orderResponse['id'];
+
+        // Insert order items
+        final orderItems = widget.cart
+            .map(
+              (manga) => {
+                'order_id': orderId,
+                'manga_id': manga.id,
+                'quantity': manga.quantity,
+                'price': manga.price,
+              },
+            )
+            .toList();
+
+        await supabase.from('order_items').insert(orderItems);
+
+        // Clear cart from database (only if ordered from cart, not "Buy Now")
+        if (widget.cart.length > 1) {
+          await AppData.clearCart();
+        }
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Order placed successfully!")),
+          );
+
+          // Go back to home
+          Navigator.popUntil(context, (route) => route.isFirst);
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text("Error placing order: $e")));
+        }
+      } finally {
+        setState(() => processing = false);
+      }
+    }
   }
 
   @override
@@ -142,16 +208,10 @@ class _BuyNowPageState extends State<BuyNowPage> {
 
               // ----------------- Pay Button -----------------
               ElevatedButton(
-                child: Text("Pay \$${totalPrice.toStringAsFixed(2)}"),
-                onPressed: () {
-                  if (_formKey.currentState!.validate()) {
-                    _formKey.currentState!.save();
-                    // TODO: Integrate real payment gateway here
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Payment Successful!")),
-                    );
-                  }
-                },
+                onPressed: processing ? null : _completeOrder,
+                child: processing
+                    ? const CircularProgressIndicator()
+                    : Text("Buy now"),
               ),
             ],
           ),

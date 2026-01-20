@@ -17,7 +17,72 @@ class _SignupScreenState extends State<SignupScreen> {
 
   bool loading = false;
 
+  // Validation methods
+  String? validateName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Name is required';
+    }
+    if (value.trim().length < 2) {
+      return 'Name must be at least 2 characters';
+    }
+    return null;
+  }
+
+  String? validateEmail(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Email is required';
+    }
+    // Basic email regex
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(value.trim())) {
+      return 'Enter a valid email';
+    }
+    return null;
+  }
+
+  String? validatePassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Password is required';
+    }
+    if (value.length < 6) {
+      return 'Password must be at least 6 characters';
+    }
+    return null;
+  }
+
+  String? validateConfirmPassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Please confirm your password';
+    }
+    if (value != passwordController.text) {
+      return 'Passwords do not match';
+    }
+    return null;
+  }
+
   Future<void> signup() async {
+    // Validate all fields before proceeding
+    final nameError = validateName(nameController.text);
+    final emailError = validateEmail(emailController.text);
+    final passwordError = validatePassword(passwordController.text);
+    final confirmPasswordError = validateConfirmPassword(
+      confirmPasswordController.text,
+    );
+
+    if (nameError != null ||
+        emailError != null ||
+        passwordError != null ||
+        confirmPasswordError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            nameError ?? emailError ?? passwordError ?? confirmPasswordError!,
+          ),
+        ),
+      );
+      return;
+    }
+
     if (passwordController.text != confirmPasswordController.text) {
       ScaffoldMessenger.of(
         context,
@@ -81,42 +146,98 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             const SizedBox(height: 30),
 
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: "Full Name"),
-            ),
-            const SizedBox(height: 15),
+            //CONTAINER WRAPPER
+            Container(
+              padding: const EdgeInsets.all(24), // Padding inside the box
+              decoration: BoxDecoration(
+                color: Colors.grey[900],
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.deepPurpleAccent, width: 1),
+                boxShadow: [
+                  // shadow for depth
+                  BoxShadow(
+                    color: const Color.fromARGB(255, 136, 98, 243),
+                    blurRadius: 8,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    validator: validateName,
+                    decoration: const InputDecoration(
+                      labelText: "Full Name",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 15),
 
-            TextField(
-              controller: emailController,
-              decoration: const InputDecoration(labelText: "Email"),
-            ),
-            const SizedBox(height: 15),
+                  TextFormField(
+                    controller: emailController,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    validator: validateEmail,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: "Email",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 15),
 
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "Password"),
-            ),
-            const SizedBox(height: 15),
+                  TextFormField(
+                    controller: passwordController,
+                    obscureText: true,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    validator: validatePassword,
+                    decoration: const InputDecoration(
+                      labelText: "Password",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 15),
 
-            TextField(
-              controller: confirmPasswordController,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "Confirm Password"),
-            ),
-            const SizedBox(height: 30),
+                  TextFormField(
+                    controller: confirmPasswordController,
+                    obscureText: true,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    validator: validateConfirmPassword,
+                    decoration: const InputDecoration(
+                      labelText: "Confirm Password",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
 
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: loading ? null : signup,
-                child: loading
-                    ? const CircularProgressIndicator()
-                    : const Text("Sign Up"),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: loading ? null : signup,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor:
+                            Colors.deepPurple, // Button background color
+                        foregroundColor: Colors.white, // Text/icon color
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                        ), // Make button taller
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: loading
+                          ? const CircularProgressIndicator(
+                              color: Colors.white,
+                            ) // White spinner
+                          : const Text("Sign Up"),
+                    ),
+                  ),
+                ],
               ),
             ),
 
+            //  CONTAINER ENDS HERE
             const SizedBox(height: 15),
 
             TextButton(

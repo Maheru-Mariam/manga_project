@@ -1,138 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:manga_project/models/manga.dart';
 import 'package:manga_project/screens/category_screen.dart';
+import 'package:manga_project/supabase_client.dart';
 import 'manga_details_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  static final List<Manga> mangaList = [
-    Manga(
-      title: "The Apothecary Diaries",
-      author: "Natsu Hyuga",
-      imagePath: "assets/images/apothecary.jpg",
-      price: 8.79,
-      rating: 4.7,
-      description:
-          "A sharp-minded girl solves mysteries in the imperial court.",
-      category: "Fantasy",
-    ),
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
-    Manga(
-      title: "Frieren: Beyond Journey's End",
-      author: "Kanehito Yamada",
-      imagePath: "assets/images/friren.png",
-      price: 9.29,
-      rating: 4.8,
-      description: "An elf mage reflects on time, loss, and friendships.",
-      category: "Fantasy",
-    ),
+class _HomeScreenState extends State<HomeScreen> {
+  List<Manga> mangaList = [];
+  List<Manga> filteredMangaList = [];
+  bool loading = true;
+  String searchQuery = '';
 
-    Manga(
-      title: "Your Name",
-      author: "Makoto Shinkai",
-      imagePath: "assets/images/yourName.jpg",
-      price: 9.59,
-      rating: 4.8,
-      description:
-          "Two strangers connected by fate, time, and an unforgettable promise.",
-      category: "Romance",
-    ),
-    Manga(
-      title: "Attack on Titan",
-      author: "Hajime Isayama",
-      imagePath: "assets/images/attackOnTitan.png",
-      price: 12.99,
-      rating: 4.8,
-      description: "Humanity fights against titans.",
-      category: "Action",
-    ),
-    Manga(
-      title: "Naruto",
-      author: "Masashi Kishimoto",
-      imagePath: "assets/images/manga2.webp",
-      price: 9.99,
-      rating: 4.7,
-      description:
-          "A young ninja with a sealed beast strives to become Hokage.",
-      category: "Action",
-    ),
+  @override
+  void initState() {
+    super.initState();
+    loadMangas();
+  }
 
-    Manga(
-      title: "Black Clover",
-      author: "Yuki Tabata",
-      imagePath: "assets/images/manga3.jpg",
-      price: 8.99,
-      rating: 4.6,
-      description: "A magicless boy aims to become the Wizard King.",
-      category: "Fantasy",
-    ),
-    Manga(
-      title: "Sakamoto Days",
-      author: "Yuto Suzuki",
-      imagePath: "assets/images/sakamoto.jpg",
-      price: 8.99,
-      rating: 4.6,
-      description: "A legendary hitman retires for love—but trouble follows.",
-      category: "Action",
-    ),
+  Future<void> loadMangas() async {
+    try {
+      final response = await supabase.from('mangas').select();
+      setState(() {
+        mangaList = (response as List)
+            .map((item) => Manga.fromJson(item))
+            .toList();
+        filteredMangaList = mangaList;
+        loading = false;
+      });
+    } catch (e) {
+      setState(() => loading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error loading mangas: $e')));
+      }
+    }
+  }
 
-    Manga(
-      title: "One Piece",
-      author: "Eiichiro Oda",
-      imagePath: "assets/images/One_Piece,_Volume_1.jpg",
-      price: 10.99,
-      rating: 4.9,
-      description: "Pirates, dreams, and adventure in search of the One Piece.",
-      category: "Fantasy",
-    ),
-
-    Manga(
-      title: "Demon Slayer",
-      author: "Koyoharu Gotouge",
-      imagePath: "assets/images/demonSlayer.jpg",
-      price: 9.49,
-      rating: 4.8,
-      description: "A boy fights demons to save his sister and humanity.",
-      category: "Horror",
-    ),
-
-    Manga(
-      title: "Death Note",
-      author: "Tsugumi Ohba",
-      imagePath: "assets/images/deathNote.jpg",
-      price: 8.49,
-      rating: 4.9,
-      description: "A notebook grants power over life and death.",
-      category: "Horror",
-    ),
-
-    Manga(
-      title: "Yona of the Dawn",
-      author: "Mizuho Kusanagi",
-      imagePath: "assets/images/yona of the dawn.png",
-      price: 7.99,
-      rating: 4.5,
-      description:
-          "A princess transforms into a warrior to reclaim her kingdom.",
-      category: "Romance",
-    ),
-
-    Manga(
-      title: "Vinland Saga",
-      author: "Makoto Yukimura",
-      imagePath: "assets/images/vinland.webp",
-      price: 10.49,
-      rating: 4.9,
-      description: "A powerful Viking tale of revenge, war, and peace.",
-      category: "Action",
-    ),
-  ];
+  void searchMangas(String query) {
+    setState(() {
+      searchQuery = query.toLowerCase();
+      if (searchQuery.isEmpty) {
+        filteredMangaList = mangaList;
+      } else {
+        filteredMangaList = mangaList.where((manga) {
+          return manga.title.toLowerCase().contains(searchQuery) ||
+              manga.author.toLowerCase().contains(searchQuery);
+        }).toList();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Make entire scaffold background black
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Container(
@@ -141,11 +68,11 @@ class HomeScreen extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color.fromARGB(255, 70, 6, 159), // vibrant purple at very top
-                Color(0xFF2A002A), // dark purple below
-                Colors.black, // fades smoothly to black
+                Color.fromARGB(255, 70, 6, 159),
+                Color(0xFF2A002A),
+                Colors.black,
               ],
-              stops: [0, 0.1, 0.25], // gradient now spreads over top 25%
+              stops: [0, 0.1, 0.25],
             ),
           ),
           child: Padding(
@@ -158,13 +85,14 @@ class HomeScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white, // white text on dark background
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 16),
 
                 // Search Bar
                 TextField(
+                  onChanged: searchMangas,
                   decoration: InputDecoration(
                     hintText: "Search manga...",
                     hintStyle: const TextStyle(color: Colors.grey),
@@ -220,30 +148,40 @@ class HomeScreen extends StatelessWidget {
 
                 // Manga Cards
                 Expanded(
-                  child: GridView.builder(
-                    itemCount: mangaList.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.65,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
+                  child: loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : filteredMangaList.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'No manga found',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                        )
+                      : GridView.builder(
+                          itemCount: filteredMangaList.length,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                childAspectRatio: 0.65,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                              ),
+                          itemBuilder: (context, index) {
+                            final manga = filteredMangaList[index];
+                            return GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        MangaDetailsScreen(manga: manga),
+                                  ),
+                                );
+                              },
+                              child: MangaCard(manga: manga),
+                            );
+                          },
                         ),
-                    itemBuilder: (context, index) {
-                      final manga = mangaList[index];
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MangaDetailsScreen(manga: manga),
-                            ),
-                          );
-                        },
-                        child: MangaCard(manga: manga),
-                      );
-                    },
-                  ),
                 ),
               ],
             ),
@@ -320,9 +258,8 @@ class MangaCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: Colors.deepPurpleAccent, width: 1),
       ),
-      elevation: 7, // adds shadow
+      elevation: 7,
       shadowColor: const Color.fromARGB(255, 134, 91, 255),
-
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -338,7 +275,6 @@ class MangaCard extends StatelessWidget {
               ),
             ),
           ),
-
           Padding(
             padding: const EdgeInsets.all(8),
             child: Text(
@@ -350,12 +286,11 @@ class MangaCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              "\$${manga.price}",
+              "\Tk ${manga.price}",
               style: const TextStyle(color: Colors.deepPurpleAccent),
             ),
           ),
-
-          const SizedBox(height: 8), //  gap below price
+          const SizedBox(height: 8),
         ],
       ),
     );

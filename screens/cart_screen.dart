@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:manga_project/data/app_data.dart';
-import 'buy_now_page.dart'; // Import BuyNowPage
+import 'package:manga_project/models/manga.dart';
+import 'buy_now_page.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
@@ -10,16 +11,35 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
+  List<Manga> cart = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadCart();
+  }
+
+  Future<void> loadCart() async {
+    final items = await AppData.getCartItems();
+    setState(() {
+      cart = items;
+      loading = false;
+    });
+  }
+
+  double totalPrice() {
+    double total = 0;
+    for (var manga in cart) {
+      total += manga.price * manga.quantity;
+    }
+    return total;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cart = AppData.cartItems;
-
-    double totalPrice() {
-      double total = 0;
-      for (var manga in cart) {
-        total += manga.price * manga.quantity;
-      }
-      return total;
+    if (loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
@@ -38,7 +58,9 @@ class _CartScreenState extends State<CartScreen> {
                       return ListTile(
                         leading: Image.asset(manga.imagePath, width: 50),
                         title: Text(manga.title),
-                        subtitle: Text("\$${manga.price} x ${manga.quantity}"),
+                        subtitle: Text(
+                          "\Tk ${manga.price} x ${manga.quantity}",
+                        ),
                         trailing: SizedBox(
                           width: 140,
                           child: Row(
@@ -49,14 +71,17 @@ class _CartScreenState extends State<CartScreen> {
                                   Icons.remove,
                                   color: Colors.red,
                                 ),
-                                onPressed: () {
-                                  setState(() {
-                                    if (manga.quantity > 1) {
-                                      manga.quantity--;
-                                    } else {
-                                      AppData.removeFromCart(manga);
-                                    }
-                                  });
+                                onPressed: () async {
+                                  if (manga.quantity > 1) {
+                                    manga.quantity--;
+                                    await AppData.updateCartQuantity(
+                                      manga,
+                                      manga.quantity,
+                                    );
+                                  } else {
+                                    await AppData.removeFromCart(manga);
+                                  }
+                                  await loadCart();
                                 },
                               ),
                               Text("${manga.quantity}"),
@@ -65,10 +90,13 @@ class _CartScreenState extends State<CartScreen> {
                                   Icons.add,
                                   color: Colors.green,
                                 ),
-                                onPressed: () {
-                                  setState(() {
-                                    manga.quantity++;
-                                  });
+                                onPressed: () async {
+                                  manga.quantity++;
+                                  await AppData.updateCartQuantity(
+                                    manga,
+                                    manga.quantity,
+                                  );
+                                  await loadCart();
                                 },
                               ),
                               IconButton(
@@ -76,10 +104,9 @@ class _CartScreenState extends State<CartScreen> {
                                   Icons.delete,
                                   color: Colors.redAccent,
                                 ),
-                                onPressed: () {
-                                  setState(() {
-                                    AppData.removeFromCart(manga);
-                                  });
+                                onPressed: () async {
+                                  await AppData.removeFromCart(manga);
+                                  await loadCart();
                                 },
                               ),
                             ],
@@ -94,7 +121,7 @@ class _CartScreenState extends State<CartScreen> {
                   width: double.infinity,
                   child: ElevatedButton(
                     child: Text(
-                      "Review Payment (\$${totalPrice().toStringAsFixed(2)})",
+                      "Review Payment (\Tk ${totalPrice().toStringAsFixed(2)})",
                     ),
                     onPressed: () {
                       Navigator.push(
@@ -102,7 +129,7 @@ class _CartScreenState extends State<CartScreen> {
                         MaterialPageRoute(
                           builder: (_) => BuyNowPage(cart: cart),
                         ),
-                      );
+                      ).then((_) => loadCart()); // Reload after payment
                     },
                   ),
                 ),

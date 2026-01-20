@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:manga_project/data/app_data.dart';
+import 'package:manga_project/models/manga.dart';
 
 class WishListScreen extends StatefulWidget {
   const WishListScreen({super.key});
@@ -9,9 +10,28 @@ class WishListScreen extends StatefulWidget {
 }
 
 class _WishListScreenState extends State<WishListScreen> {
+  List<Manga> wishlist = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadWishlist();
+  }
+
+  Future<void> loadWishlist() async {
+    final items = await AppData.getWishlistItems();
+    setState(() {
+      wishlist = items;
+      loading = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final wishlist = AppData.wishlistItems;
+    if (loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text("Wishlist")),
@@ -37,16 +57,15 @@ class _WishListScreenState extends State<WishListScreen> {
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,
-                  ), // Gap between items
+                  ),
                   child: ListTile(
                     leading: Image.asset(manga.imagePath, width: 50),
                     title: Text(manga.title),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete, color: Colors.redAccent),
-                      onPressed: () {
-                        setState(() {
-                          AppData.removeFromWishlist(manga);
-                        });
+                      onPressed: () async {
+                        await AppData.removeFromWishlist(manga);
+                        await loadWishlist();
                       },
                     ),
                   ),
